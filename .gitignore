@@ -1,0 +1,19 @@
+# Python virtual environments & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Runtime-generated secrets, keys, TLS certificates & SQLite database
+# (Automatically regenerated on first startup — never commit private keys!)
+securevault/keys/
+securevault/certs/
+securevault/data/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

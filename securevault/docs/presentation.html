@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SecureVault Micro-Finance — Security Architecture Presentation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F4F6F5;--surface:#FFFFFF;--ink:#14211F;--muted:#5E6F6B;--line:#DCE3E1;--side:#10302B;--side-ink:#CFE3DE;--accent:#1B7F66;--accent-soft:#DDF0EA;--warn:#B7791F;--warn-soft:#FBEFD5;--bad:#B3402F;--bad-soft:#F8E1DC}
+*{box-sizing:border-box}
+body{margin:0;background:var(--side);color:var(--ink);font:400 17px/1.55 Manrope,system-ui,sans-serif;overflow:hidden}
+.deck{height:100vh;width:100vw;display:grid;place-items:center;padding:28px}
+.slide{display:none;width:min(1040px,100%);height:min(640px,100%);background:var(--bg);border-radius:14px;padding:44px 52px;flex-direction:column;justify-content:space-between;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.slide.active{display:flex}
+.slide.cover{background:linear-gradient(135deg,#10302B 0%,#16463D 100%);color:#fff}
+.slide.cover .muted{color:var(--side-ink)}
+h1{margin:0 0 12px;font-size:44px;line-height:1.1;letter-spacing:-.02em}
+h2{margin:0 0 6px;font-size:30px;letter-spacing:-.015em}
+.sub{color:var(--muted);margin:0 0 22px;font-size:17px}
+.mono{font-family:"IBM Plex Mono",monospace;font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+.card h3{margin:0 0 6px;font-size:16px;color:var(--accent)}
+.stat b{display:block;font-size:32px;font-weight:800;color:var(--ink)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14.5px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#EAF0EE;color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:700;background:var(--accent-soft);color:var(--accent)}
+.tag.w{background:var(--warn-soft);color:var(--warn)}.tag.b{background:var(--bad-soft);color:var(--bad)}
+.foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:14px;font-size:13px;color:var(--muted)}
+.slide.cover .foot{border-color:rgba(255,255,255,.18);color:var(--side-ink)}
+.nav{position:fixed;bottom:18px;right:26px;display:flex;gap:8px;z-index:5}
+.nav button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:7px 14px;cursor:pointer;font:600 13px Manrope,sans-serif}
+.nav button:hover{background:rgba(255,255,255,.24)}
+ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="deck">
+
+  <!-- Slide 1: Cover -->
+  <section class="slide cover active">
+    <div class="mono" style="opacity:.8">COMSATS University Islamabad · CSC232 Information Security (Fall-2026)</div>
+    <div>
+      <h1>SecureVault Micro-Finance</h1>
+      <p class="muted" style="font-size:21px;max-width:44ch;margin:0 0 26px">End-to-End Security Architecture, Trade-Off Defense & Live Attack Resilience</p>
+      <div class="grid3" style="max-width:740px">
+        <div style="border-left:3px solid #3FC4A0;padding-left:14px"><b>500 Customers</b><br><span class="muted" style="font-size:14px">Encrypted PII & TOTP MFA</span></div>
+        <div style="border-left:3px solid #3FC4A0;padding-left:14px"><b>3-Machine Office LAN</b><br><span class="muted" style="font-size:14px">Default-Deny FW + ARP IDS</span></div>
+        <div style="border-left:3px solid #3FC4A0;padding-left:14px"><b>4 Stakeholder Roles</b><br><span class="muted" style="font-size:14px">Hybrid RBAC + Hash-Chained Audit</span></div>
+      </div>
+    </div>
+    <div class="foot"><span>Use ← / → arrow keys or buttons to navigate</span><span>Slide 1 / 8</span></div>
+  </section>
+
+  <!-- Slide 2: Stakeholders & Scope -->
+  <section class="slide">
+    <div>
+      <h2>1. Problem Scope & Stakeholder Goals</h2>
+      <p class="sub">Balancing speed, confidentiality, auditability, and low maintenance on modest office hardware.</p>
+      <div class="grid2">
+        <div class="card"><h3>Loan Officers (Imran Raza)</h3>Fast 1-click approval for Low/Medium risk loans, 30-min signed sessions, and confirmation modal only on High-risk approvals.</div>
+        <div class="card"><h3>Customers (Ayesha Khan + 500)</h3>CNIC, income & repayment history encrypted at rest (AES-256-GCM), TLS in transit, TOTP MFA, strict own-record isolation.</div>
+        <div class="card"><h3>Compliance / Audit (Sana Malik)</h3>Append-only SHA-256 hash-chained + Ed25519-signed audit log & signed loan decisions verifiable without decrypting PII.</div>
+        <div class="card"><h3>IT Operations (Bilal Ahmed)</h3>Default-deny firewall, 5/10s ARP & port-scan IDS, brute-force lockouts, and zero heavy enterprise infrastructure overhead.</div>
+      </div>
+    </div>
+    <div class="foot"><span>SecureVault Micro-Finance · Architecture Overview</span><span>Slide 2 / 8</span></div>
+  </section>
+
+  <!-- Slide 3: Cryptographic Design -->
+  <section class="slide">
+    <div>
+      <h2>2. Cryptographic Architecture & Benchmarks</h2>
+      <p class="sub">Why one algorithm is never used everywhere — matched to threat model and measured on host hardware.</p>
+      <table>
+        <tr><th>Data / Purpose</th><th>Algorithm</th><th>Category</th><th>Measured Speed</th><th>Why Chosen</th></tr>
+        <tr><td><b>Passwords</b></td><td class="mono">Argon2id (t=3, 64 MiB)</td><td>Slow KDF</td><td class="mono">105.7 ms</td><td>Memory-hard; stops GPU cracking while staying snappy at login</td></tr>
+        <tr><td><b>Customer PII & TOTP</b></td><td class="mono">AES-256-GCM + HKDF</td><td>Symmetric AEAD</td><td class="mono">3.8 µs</td><td>Fast authenticated encryption; record-bound AAD prevents row swapping</td></tr>
+        <tr><td><b>Traffic in Transit</b></td><td class="mono">TLS 1.2/1.3 (ECDSA P-256)</td><td>Hybrid</td><td class="mono">Hardware TLS</td><td>Forward secrecy + server authentication over office LAN</td></tr>
+        <tr><td><b>Decisions & Audit Log</b></td><td class="mono">Ed25519 + SHA-256 chain</td><td>Asymmetric + Hash</td><td class="mono">234.9 µs</td><td>Non-repudiation & independent audit verification via public key</td></tr>
+        <tr><td><b>Session Cookies</b></td><td class="mono">HMAC-SHA256 + DB Revoke</td><td>Symmetric MAC</td><td class="mono">&lt; 5 µs</td><td>Instant detection of modified cookies; HttpOnly + SameSite=Strict</td></tr>
+      </table>
+    </div>
+    <div class="foot"><span>Envelope Key Hierarchy: 256-bit KEK wraps DEK → HKDF-SHA256 isolated subkeys</span><span>Slide 3 / 8</span></div>
+  </section>
+
+  <!-- Slide 4: Access Control & Integrity -->
+  <section class="slide">
+    <div>
+      <h2>3. Hybrid Access Control & Tamper Evidence</h2>
+      <p class="sub">Preventing unauthorized access (RBAC + Ownership) AND detecting insider tampering (Hash Chain + Ed25519).</p>
+      <div class="grid2">
+        <div class="card">
+          <h3>Hybrid RBAC + Ownership + Append-Only</h3>
+          <ul>
+            <li><b>Loan Officer:</b> Applications, decisions, logged PII view.</li>
+            <li><b>Auditor:</b> Audit log, chain/signature verifier, access matrix — <i>no raw PII</i>.</li>
+            <li><b>Customer:</b> Own loan only (server-enforced ownership stops IDOR).</li>
+            <li><b>IT Operations:</b> Firewall, IDS alerts, phishing & threats — <i>read-only audit</i>.</li>
+            <li><b>Nobody</b> can edit or delete audit entries.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Why Both Prevention & Detection?</h3>
+          <ul>
+            <li><b>Prevention</b> (RBAC, TLS, MFA, FW) blocks unauthorized web/network requests.</li>
+            <li><b>Detection</b> (SHA-256 chain + Ed25519 signatures) catches direct SQLite file tampering by an insider or compromised host.</li>
+            <li><b>Recovery:</b> Ed25519-signed backup snapshot restores integrity cleanly after an incident.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>Every denied access attempt (HTTP 403) is written to the tamper-evident audit chain</span><span>Slide 4 / 8</span></div>
+  </section>
+
+  <!-- Slide 5: Key Trade-Offs -->
+  <section class="slide">
+    <div>
+      <h2>4. Explicit Security Trade-Offs Accepted</h2>
+      <p class="sub">Every design boundary traces directly to SecureVault's operational constraints.</p>
+      <table>
+        <tr><th>Trade-Off</th><th>Tension</th><th>Line Drawn & Justification</th></tr>
+        <tr><td><b>Security vs. Usability</b></td><td>MFA on every click slows loan officers; no MFA risks takeover</td><td>Argon2id + TOTP once per 30-min session; 1-click Low/Med approval; confirmation modal for High-risk only.</td></tr>
+        <tr><td><b>Confidentiality vs. Auditability</b></td><td>Encrypting everything blinds auditors; plaintext exposes PII</td><td>Field-level AES-256-GCM hides CNIC/income while keeping decision metadata, hashes & Ed25519 signatures verifiable.</td></tr>
+        <tr><td><b>Performance vs. Crypto Strength</b></td><td>Heavy KDF/RSA strains modest office hardware</td><td>Argon2id tuned to ~106 ms (64 MiB); Ed25519 (235 µs) chosen over RSA-4096; AES-256-GCM runs at 266k ops/s.</td></tr>
+        <tr><td><b>Detection vs. False Alarms</b></td><td>1-packet alerts bury IT in noise; loose rules miss attacks</td><td>Sliding window of <b>5 repeated events / 10 s</b> suppresses 3 stray ARP frames while blocking 6-frame spoofs in 2.5 s.</td></tr>
+      </table>
+    </div>
+    <div class="foot"><span>All trade-offs verified experimentally in scripts/crypto_demo.py & simulate_attacks.py</span><span>Slide 5 / 8</span></div>
+  </section>
+
+  <!-- Slide 6: Network & Human-Layer Defence -->
+  <section class="slide">
+    <div>
+      <h2>5. Network Defence & Phishing Exercise</h2>
+      <p class="sub">Defending the 3-machine LAN and the human layer under strict ethical boundaries.</p>
+      <div class="grid2">
+        <div class="card">
+          <h3>Network & Endpoint Defence</h3>
+          <ul>
+            <li><b>Default-Deny Firewall:</b> Allow HTTPS (443/8443) from <code>10.0.0.0/24</code>, SSH (22) from IT <code>10.0.0.12</code> only, DB (5432) loopback only.</li>
+            <li><b>IDSMonitor:</b> Detects ARP spoofing (6/10s → Auto-Blocked) & TCP port scans (40 ports/2s) + scans live OS <code>arp -a</code>.</li>
+            <li><b>Hardening:</b> Key-only SSH, non-admin workstations, static gateway ARP, BitLocker/LUKS.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Consented Phishing Exercise (SV-PHISH-2026-01)</h3>
+          <div class="grid2" style="margin:10px 0">
+            <div><b style="font-size:24px">3</b> sent (team only)</div>
+            <div><b style="font-size:24px">2</b> clicked link</div>
+            <div><b style="font-size:24px;color:var(--bad)">1</b> entered test pw</div>
+            <div><b style="font-size:24px;color:var(--accent)">1</b> reported it</div>
+          </div>
+          <p style="font-size:14px;margin:6px 0 0;color:var(--muted)">Signed consent from all 3 teammates; local landing page captured zero passwords. Proved why TOTP MFA + quarterly training + Report button are essential.</p>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>Zero outside targets contacted · Safe local attack simulators included</span><span>Slide 6 / 8</span></div>
+  </section>
+
+  <!-- Slide 7: Top Three Threats & Accepted Risks -->
+  <section class="slide">
+    <div>
+      <h2>6. Threat & Mitigation Table + Accepted Risks</h2>
+      <p class="sub">Top three risks specific to SecureVault's architecture and deliberate seed-stage boundaries.</p>
+      <table>
+        <tr><th>Top Threat</th><th>Likelihood</th><th>Impact</th><th>Mitigations in Place</th></tr>
+        <tr><td><b>1. Stolen staff password via phishing / brute force</b></td><td><span class="tag b">High</span></td><td><span class="tag b">High</span></td><td>RFC 6238 TOTP MFA, Argon2id (64 MiB), 3-attempt / 30s lockout, quarterly phishing drills & Report button</td></tr>
+        <tr><td><b>2. Interception on the 3-machine office LAN</b></td><td><span class="tag w">Medium</span></td><td><span class="tag b">High</span></td><td>HTTPS (TLS 1.2/1.3) + HSTS, HMAC-signed HttpOnly cookies, default-deny firewall, ARP spoof IDS (5/10s)</td></tr>
+        <tr><td><b>3. Tampering with loan decisions or audit logs</b></td><td><span class="tag w">Medium</span></td><td><span class="tag b">High</span></td><td>Ed25519 decision signatures, SHA-256 hash-chained + signed audit log, zero edit/delete rights, signed backups</td></tr>
+      </table>
+      <div class="card" style="margin-top:14px">
+        <h3>Deliberately Not Defended in v1 (Accepted Risk)</h3>
+        <span style="font-size:15px"><b>Volumetric DDoS</b> and <b>dedicated FIPS HSM / physical hardware theft</b>: low probability for a 3-machine internal seed-stage office serving 500 customers vs. high infrastructure cost. Envelope encryption (KEK→DEK) keeps future Cloud KMS migration seamless.</span>
+      </div>
+    </div>
+    <div class="foot"><span>Full threat analysis in docs/threat_and_mitigation.md</span><span>Slide 7 / 8</span></div>
+  </section>
+
+  <!-- Slide 8: Live Demo Checklist -->
+  <section class="slide">
+    <div>
+      <h2>7. Live Demonstration Plan</h2>
+      <p class="sub">All 10 automated security & adverse-condition checks pass cleanly — ready for live walkthrough.</p>
+      <div class="grid2">
+        <div class="card">
+          <h3>Normal Operations</h3>
+          <ul>
+            <li>HTTPS TLS 1.2/1.3 portal login (Argon2id + live RFC 6238 TOTP).</li>
+            <li>Loan Officer: 1-click low-risk approval (Ed25519 signed), High-risk confirmation modal, logged AES-256-GCM customer record view.</li>
+            <li>Customer: Own loan status & masked CNIC only.</li>
+            <li>Auditor: Verify intact SHA-256 chain & Ed25519 signatures.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Adverse Conditions & Attacks</h3>
+          <ul>
+            <li><b>Brute-force:</b> 3 wrong passwords → 30s lockout + IT alert.</li>
+            <li><b>RBAC violation:</b> Officer clicks Audit Log → HTTP 403 + logged.</li>
+            <li><b>Modified cookie:</b> HMAC mismatch → HTTP 401 + logged, app stays up.</li>
+            <li><b>DB tampering:</b> Mutate entry #2 → caught in red → restored from signed backup.</li>
+            <li><b>ARP Spoof (6/10s):</b> Crosses 5/10s threshold → Auto-Blocked.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>Thank you · Questions & Live Demo</span><span>Slide 8 / 8</span></div>
+  </section>
+
+</div>
+<div class="nav">
+  <button onclick="move(-1)">← Prev</button>
+  <button onclick="move(1)">Next →</button>
+</div>
+<script>
+let idx=0;
+const slides=[...document.querySelectorAll('.slide')];
+function show(i){idx=(i+slides.length)%slides.length;slides.forEach((s,k)=>s.classList.toggle('active',k===idx));}
+function move(d){show(idx+d);}
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key===' ')move(1);
+  if(e.key==='ArrowLeft')move(-1);
+});
+</script>
+</body>
+</html>

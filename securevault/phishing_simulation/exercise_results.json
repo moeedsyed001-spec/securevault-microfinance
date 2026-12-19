@@ -1,0 +1,42 @@
+{
+  "exercise_id": "SV-PHISH-2026-01",
+  "date": "2026-12-12",
+  "scope": "Consented test sent to our own 3-person team only.",
+  "consent_statement": "All three participants signed a consent form before the exercise. No customers or outside parties were contacted.",
+  "scenario": "Urgent internal IT alert claiming a mandatory SecureVault password reset before end-of-day audit freeze, sent from lookalike address it-support@securevau1t-pk.local.",
+  "metrics": {
+    "emails_sent": 3,
+    "clicked_link": 2,
+    "entered_password": 1,
+    "reported": 1
+  },
+  "participants": [
+    {
+      "code": "Team Member A (Loan Officer role)",
+      "consented": true,
+      "action_taken": "Clicked link and entered test password on local landing page",
+      "time_to_action": "4 min 12 sec",
+      "debriefed": true
+    },
+    {
+      "code": "Team Member B (Auditor role)",
+      "consented": true,
+      "action_taken": "Clicked link, noticed mismatched local domain, closed page without entering credentials",
+      "time_to_action": "6 min 45 sec",
+      "debriefed": true
+    },
+    {
+      "code": "Team Member C (IT Operations role)",
+      "consented": true,
+      "action_taken": "Spotted lookalike sender domain ('securevau1t') and reported email immediately",
+      "time_to_action": "2 min 08 sec",
+      "debriefed": true
+    }
+  ],
+  "countermeasures": [
+    "Add a \"Report phishing\" button to the mail client.",
+    "Run a 15-minute awareness session each quarter.",
+    "Require a one-time code even after a correct password, so a stolen password alone isn't enough.",
+    "Deploy external-sender warning banners and SPF/DKIM/DMARC enforcement on securevault.pk."
+  ]
+}

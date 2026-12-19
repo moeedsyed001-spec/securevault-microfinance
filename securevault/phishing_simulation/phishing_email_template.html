@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>[SIMULATION ARTIFACT] Mock Internal Phishing Email — SV-PHISH-2026-01</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f6f5; color: #14211f; padding: 28px; }
+  .email { max-width: 620px; margin: 0 auto; background: #fff; border: 1px solid #dce3e1; border-radius: 10px; overflow: hidden; }
+  .meta { background: #10302b; color: #cfe3de; padding: 16px 20px; font-size: 13px; line-height: 1.7; }
+  .body { padding: 24px 20px; line-height: 1.6; }
+  .btn { display: inline-block; background: #1b7f66; color: #fff; text-decoration: none; padding: 10px 18px; border-radius: 6px; font-weight: 600; margin: 12px 0; }
+  .notes { max-width: 620px; margin: 18px auto 0; background: #fbefd5; color: #7a4f0f; padding: 14px 18px; border-radius: 8px; font-size: 13.5px; }
+</style>
+</head>
+<body>
+  <div class="email">
+    <div class="meta">
+      <div><strong>From:</strong> IT Helpdesk &lt;it-support@securevau1t-pk.local&gt;</div>
+      <div><strong>To:</strong> Staff Team &lt;team@securevault.pk&gt;</div>
+      <div><strong>Subject:</strong> [URGENT] Mandatory Password Verification Before 5:00 PM Audit Freeze</div>
+    </div>
+    <div class="body">
+      <p>Dear Team Member,</p>
+      <p>Ahead of today's compliance audit snapshot at 5:00 PM, IT Operations is migrating staff sign-in records. Accounts that do not verify their current password within the next 30 minutes will be temporarily locked out of the loan approval queue.</p>
+      <p><a class="btn" href="landing_page.html">Verify My SecureVault Account</a></p>
+      <p>If you experience any issues, reply directly to this message.</p>
+      <p>Regards,<br>IT Operations Desk</p>
+    </div>
+  </div>
+
+  <div class="notes">
+    <strong>Educator / Debrief Red Flags Built Into This Controlled Artifact:</strong>
+    <ol style="margin:6px 0 0;padding-left:18px">
+      <li><strong>Lookalike sender domain:</strong> <code>securevau1t-pk.local</code> uses the digit <code>1</code> instead of lowercase <code>l</code>.</li>
+      <li><strong>Artificial urgency:</strong> Threatens account lockout in 30 minutes to bypass critical thinking.</li>
+      <li><strong>Generic greeting:</strong> "Dear Team Member" rather than the staff member's name.</li>
+      <li><strong>Credential-harvesting ask:</strong> Legitimate IT operations never ask staff to re-enter passwords via email links.</li>
+    </ol>
+  </div>
+</body>
+</html>

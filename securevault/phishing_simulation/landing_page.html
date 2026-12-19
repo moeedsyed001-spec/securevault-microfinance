@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SecureVault — Phishing Awareness Debrief (Controlled Lab Exercise)</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f6f5; color: #14211f; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 20px; }
+  .card { max-width: 440px; width: 100%; background: #fff; border: 1px solid #dce3e1; border-radius: 10px; padding: 24px; }
+  label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 4px; }
+  input { width: 100%; padding: 10px; border: 1px solid #dce3e1; border-radius: 6px; box-sizing: border-box; }
+  button { width: 100%; margin-top: 14px; padding: 10px; background: #1b7f66; color: #fff; border: 0; border-radius: 6px; font-weight: 600; cursor: pointer; }
+  .debrief { display: none; background: #ddf0ea; color: #10302b; padding: 16px; border-radius: 8px; margin-top: 12px; font-size: 14px; }
+  .warn { background: #fbefd5; color: #8c5a11; padding: 10px 12px; border-radius: 6px; font-size: 12.5px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="warn"><strong>Local Lab Exercise Only:</strong> No input on this page is stored or transmitted anywhere.</div>
+    <h2 style="margin:0 0 6px">Account Verification</h2>
+    <p style="margin:0 0 12px;color:#5e6f6b;font-size:14px">Enter a dummy string to see the immediate training debrief.</p>
+    <form id="f">
+      <label for="e">Staff Email</label>
+      <input id="e" type="email" placeholder="name@securevault.pk" required>
+      <label for="p">Password (use a dummy value)</label>
+      <input id="p" type="password" autocomplete="off" required>
+      <button type="submit">Verify</button>
+    </form>
+    <div class="debrief" id="d">
+      <strong>This was a consented phishing awareness exercise (SV-PHISH-2026-01).</strong>
+      <p style="margin:8px 0">Nothing you typed was saved or sent. In a real attack, your password would have been stolen — which is why SecureVault also requires a <strong>6-digit RFC 6238 TOTP one-time code</strong> at sign-in.</p>
+      <p style="margin:0"><strong>Next time:</strong> inspect the sender domain (<code>securevau1t</code> vs <code>securevault</code>), ignore 30-minute lockout threats, and click <em>Report Phishing</em>.</p>
+    </div>
+  </div>
+  <script>
+    document.getElementById('f').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      // Deliberately wipe input immediately; NEVER transmit or store anything.
+      document.getElementById('p').value = '';
+      document.getElementById('f').style.display = 'none';
+      document.getElementById('d').style.display = 'block';
+    });
+  </script>
+</body>
+</html>

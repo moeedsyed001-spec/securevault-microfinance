@@ -23,6 +23,7 @@ import time
 from functools import wraps
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
+from urllib.parse import parse_qsl, urlencode
 
 from flask import Flask, Response, g, jsonify, make_response, request, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -62,12 +63,46 @@ from security.rbac import (
     is_page_allowed,
 )
 
+class _VercelPathRewriteMiddleware:
+    """Restore original PATH_INFO when Vercel rewrites all routes to /api/index."""
+
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        path = environ.get("PATH_INFO", "")
+        qs_raw = environ.get("QUERY_STRING", "")
+        if path == "/api/index" or "__sv_path=" in qs_raw:
+            pairs = parse_qsl(qs_raw, keep_blank_values=True)
+            restored = None
+            kept = []
+            for k, v in pairs:
+                if k == "__sv_path" and restored is None:
+                    restored = v
+                else:
+                    kept.append((k, v))
+            if restored is None:
+                restored = (
+                    environ.get("HTTP_X_VERCEL_FORWARDED_PATH")
+                    or environ.get("HTTP_X_ORIGINAL_URL")
+                    or "/"
+                )
+            restored = "/" + restored.lstrip("/")
+            if "?" in restored:
+                restored, extra_qs = restored.split("?", 1)
+                kept.extend(parse_qsl(extra_qs, keep_blank_values=True))
+            environ["PATH_INFO"] = restored
+            environ["QUERY_STRING"] = urlencode(kept)
+        return self.wsgi_app(environ, start_response)
+
+
 # ---------------------------------------------------------------------------
 # Bootstrap Application & Security Subsystems
 # ---------------------------------------------------------------------------
 app = Flask(__name__, static_folder=str(config.BASE_DIR / "static"))
 if config.IS_VERCEL:
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+    app.wsgi_app = _VercelPathRewriteMiddleware(app.wsgi_app)
 crypto = CryptoManager()
 init_db(crypto)
 ids_monitor = IDSMonitor()
@@ -261,7 +296,6 @@ def require_auth(
 # ---------------------------------------------------------------------------
 @app.route("/")
 @app.route("/index.html")
-@app.route("/api/index")
 def index():
     for candidate in (
         config.BASE_DIR / "static" / "index.html",

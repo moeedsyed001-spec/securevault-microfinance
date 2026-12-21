@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>SecureVault Micro-Finance</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310302B'/%3E%3Cpath d='M16 5l9 4v7c0 5.5-3.8 9.6-9 11-5.2-1.4-9-5.5-9-11V9l9-4z' fill='%231B7F66'/%3E%3Cpath d='M13.5 16.5l2 2 4-4.5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -143,28 +144,30 @@ function loginView(step=1,msg=''){
 
   if(step===1){
     $('#lbox').innerHTML=`
+      <form id="lform" autocomplete="off">
       <h2>Sign in</h2><p class="muted" style="margin:4px 0 0">Choose a demo role, then enter your password.</p>
       <div class="roles">${roleOrder.map(k=>`<button type="button" aria-pressed="${k===pick}" data-r="${k}">${esc(ROLES[k].label)}</button>`).join('')}</div>
-      <label for="em">Email</label><input id="em" value="${esc(r.email)}">
-      <label for="pw">Password</label><input id="pw" type="password" autocomplete="off" placeholder="vault2026">
+      <label for="em">Email</label><input id="em" type="email" value="${esc(r.email)}">
+      <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="vault2026">
       <div class="err" id="err">${esc(msg)}</div>
-      <button class="pri" id="go" style="width:100%;margin-top:8px">Continue</button>
-      <p class="muted" style="font-size:13px;margin:14px 0 0">Passwords are stored as salted Argon2id hashes. Three wrong attempts lock the account for 30 seconds.</p>`;
+      <button type="submit" class="pri" id="go" style="width:100%;margin-top:8px">Continue</button>
+      <p class="muted" style="font-size:13px;margin:14px 0 0">Passwords are stored as salted Argon2id hashes. Three wrong attempts lock the account for 30 seconds.</p>
+      </form>`;
     document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{pick=b.dataset.r;loginView(1);});
-    $('#go').onclick=submitPassword;
-    $('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#go').click();});
+    $('#lform').onsubmit=e=>{e.preventDefault();submitPassword();};
     $('#pw').focus();
   }else{
     $('#lbox').innerHTML=`
+      <form id="lform" autocomplete="off">
       <h2>Enter your one-time code</h2><p class="muted" style="margin:4px 0 0">Open your authenticator app and type the 6-digit code for SecureVault.</p>
       <label for="otp">6-digit code</label><input id="otp" class="code mono" maxlength="6" inputmode="numeric" placeholder="••••••">
       <div class="err" id="err">${esc(msg)}</div>
-      <button class="pri" id="go" style="width:100%;margin-top:8px">Verify and sign in</button>
-      <button id="back" style="width:100%;margin-top:8px;border:0;color:var(--muted)">Back</button>
-      <div id="totp-box"></div>`;
-    $('#go').onclick=submitOtp;
+      <button type="submit" class="pri" id="go" style="width:100%;margin-top:8px">Verify and sign in</button>
+      <button type="button" id="back" style="width:100%;margin-top:8px;border:0;color:var(--muted)">Back</button>
+      <div id="totp-box"></div>
+      </form>`;
+    $('#lform').onsubmit=e=>{e.preventDefault();submitOtp();};
     $('#back').onclick=()=>loginView(1);
-    $('#otp').addEventListener('keydown',e=>{if(e.key==='Enter')$('#go').click();});
     $('#otp').focus();
     renderTotpHelper();
     startTotpSync();
@@ -174,17 +177,21 @@ function loginView(step=1,msg=''){
 function renderTotpHelper(){
   const box=$('#totp-box');
   if(!box || !lastTotpDemo)return;
-  box.innerHTML=`
-    <div class="totp-helper">
-      <div class="row sp">
-        <div><b>Demo Authenticator (RFC 6238)</b><br><span class="mono" style="font-size:15px;letter-spacing:.12em">${esc(lastTotpDemo.code)}</span> <span class="muted">· ${lastTotpDemo.remaining_seconds}s</span></div>
-        <button type="button" class="sm" id="fill-otp">Fill code</button>
-      </div>
-    </div>`;
-  $('#fill-otp').onclick=()=>{
-    const inp=$('#otp');
-    if(inp){inp.value=lastTotpDemo.code;inp.focus();}
-  };
+  if(!$('#fill-otp')){
+    box.innerHTML=`
+      <div class="totp-helper">
+        <div class="row sp">
+          <div><b>Demo Authenticator (RFC 6238)</b><br><span id="totp-code" class="mono" style="font-size:15px;letter-spacing:.12em"></span> <span id="totp-rem" class="muted"></span></div>
+          <button type="button" class="sm" id="fill-otp">Fill code</button>
+        </div>
+      </div>`;
+    $('#fill-otp').onclick=()=>{
+      const inp=$('#otp');
+      if(inp && lastTotpDemo){inp.value=lastTotpDemo.code;inp.focus();}
+    };
+  }
+  $('#totp-code').textContent=lastTotpDemo.code;
+  $('#totp-rem').textContent=`· ${lastTotpDemo.remaining_seconds}s`;
 }
 
 function startTotpSync(){

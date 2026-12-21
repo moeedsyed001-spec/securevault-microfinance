@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SecureVault Micro-Finance</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310302B'/%3E%3Cpath d='M16 5l9 4v7c0 5.5-3.8 9.6-9 11-5.2-1.4-9-5.5-9-11V9l9-4z' fill='%231B7F66'/%3E%3Cpath d='M13.5 16.5l2 2 4-4.5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#F4F6F5;--surface:#FFFFFF;--ink:#14211F;--muted:#5E6F6B;--line:#DCE3E1;--side:#10302B;--side-ink:#CFE3DE;
+--accent:#1B7F66;--accent-soft:#DDF0EA;--warn:#B7791F;--warn-soft:#FBEFD5;--bad:#B3402F;--bad-soft:#F8E1DC}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0D1715;--surface:#14221F;--ink:#E6EFEC;--muted:#92A8A2;--line:#264039;--side:#081210;--side-ink:#A9C5BE;--accent:#3FC4A0;--accent-soft:#17382F;--warn:#E3A94A;--warn-soft:#38301A;--bad:#EE7C6B;--bad-soft:#3E211C}}
+:root[data-theme="dark"]{--bg:#0D1715;--surface:#14221F;--ink:#E6EFEC;--muted:#92A8A2;--line:#264039;--side:#081210;--side-ink:#A9C5BE;--accent:#3FC4A0;--accent-soft:#17382F;--warn:#E3A94A;--warn-soft:#38301A;--bad:#EE7C6B;--bad-soft:#3E211C}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 Manrope,system-ui,sans-serif}
+h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.01em}h1{font-size:26px}h2{font-size:19px}h3{font-size:15px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.bad{color:var(--bad);border-color:var(--bad)}button.sm{padding:4px 10px;font-size:13px}
+input{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+label{display:block;font-weight:600;font-size:13px;margin:14px 0 4px}
+.muted{color:var(--muted)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+/* login */
+#login{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}
+.brandside{background:var(--side);color:var(--side-ink);padding:48px;display:flex;flex-direction:column;justify-content:space-between}
+.brandside h1{color:#fff;font-size:40px;line-height:1.1;max-width:14ch}
+.brandside ul{padding:0;list-style:none;margin:0;display:grid;gap:14px;max-width:44ch}
+.brandside li{padding-left:16px;border-left:2px solid var(--accent)}
+.formside{display:flex;align-items:center;justify-content:center;padding:32px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:22px}
+.formside .card{width:100%;max-width:400px}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}
+.roles button{text-align:left;padding:8px 10px;font-size:13px}.roles button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.code{letter-spacing:.5em;font-size:22px;text-align:center}
+.err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}
+.totp-helper{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--accent-soft);color:var(--ink);font-size:12.5px}
+/* app */
+#app{display:none;min-height:100vh;grid-template-columns:240px 1fr}
+aside{background:var(--side);color:var(--side-ink);padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+aside .logo{color:#fff;font-weight:800;font-size:17px;padding:0 10px 16px}
+aside button{background:none;border:0;color:var(--side-ink);text-align:left;width:100%;padding:9px 10px;display:flex;justify-content:space-between}
+aside button.on{background:rgba(255,255,255,.1);color:#fff;font-weight:600}aside button:hover{background:rgba(255,255,255,.06)}
+aside .me{margin-top:auto;padding:12px 10px;border-top:1px solid rgba(255,255,255,.12);font-size:13px}
+main{padding:28px 32px;max-width:1100px;width:100%}
+.head{margin-bottom:20px}.head p{margin:4px 0 0;color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle}
+th{font-size:12.5px;color:var(--muted);font-weight:600;background:var(--bg)}tr:last-child td{border-bottom:0}
+.wrap{overflow-x:auto;border-radius:10px}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.tag.w{background:var(--warn-soft);color:var(--warn)}.tag.b{background:var(--bad-soft);color:var(--bad)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:20px}
+.stat b{display:block;font-size:26px;font-weight:800}
+.banner{padding:12px 16px;border-radius:8px;background:var(--warn-soft);color:var(--warn);margin-bottom:16px;font-size:14px}
+.banner.b{background:var(--bad-soft);color:var(--bad)}.banner.g{background:var(--accent-soft);color:var(--accent)}
+.detail{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin:14px 0}.detail dt{color:var(--muted);font-size:13px}.detail dd{margin:0 0 8px;font-weight:600}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.log td:nth-child(n+5){word-break:break-all}.broken td{background:var(--bad-soft)}
+.denied{text-align:center;padding:60px 20px}.denied h2{margin:10px 0 6px}
+.toast{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;max-width:360px;z-index:9;font-size:14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:8;padding:16px}.modal .card{max-width:420px;width:100%}
+.sec{margin:26px 0 10px}
+@media(max-width:800px){#login{grid-template-columns:1fr}.brandside{padding:28px}.brandside h1{font-size:28px}
+#app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:10px}aside .logo,aside .me{display:none}aside button{width:auto}
+main{padding:18px 14px}.detail{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="login">
+  <div class="brandside">
+    <div class="logo" style="color:#fff;font-weight:800;font-size:18px">SecureVault Micro-Finance</div>
+    <div style="display:grid;gap:28px">
+      <h1>Small loans, handled with care.</h1>
+      <ul>
+        <li>Every decision and every record view is written to a tamper-evident log.</li>
+        <li>You only see the data your role needs.</li>
+        <li>Sign-in uses a password plus a one-time code.</li>
+      </ul>
+    </div>
+    <div class="mono" id="proto-foot" style="opacity:.7">Live Security Backend · demo password: vault2026 · RFC 6238 TOTP MFA</div>
+  </div>
+  <div class="formside"><div class="card" id="lbox"></div></div>
+</section>
+
+<div id="app">
+  <aside id="nav"></aside>
+  <main id="view"></main>
+</div>
+<div id="slot"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const fmt=n=>'PKR '+Number(n).toLocaleString('en-US');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let ROLES={};
+let PAGES={};
+let ALLOW={};
+let user=null,role=null,page=null,pick='officer';
+let totpTimer=null,lastTotpDemo=null;
+
+function toast(m){
+  const t=document.createElement('div');
+  t.className='toast';
+  t.textContent=m;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),3600);
+}
+
+function clearTotpTimer(){
+  if(totpTimer){clearInterval(totpTimer);totpTimer=null;}
+}
+
+async function api(url,opts={}){
+  const res=await fetch(url,{
+    credentials:'same-origin',
+    headers:{'Content-Type':'application/json',...(opts.headers||{})},
+    ...opts
+  });
+  let data={};
+  try{data=await res.json();}catch(_){}
+  if(res.status===401 && data.code==='SESSION_TAMPERED'){
+    user=role=null;
+    clearTotpTimer();
+    $('#app').style.display='none';
+    $('#login').style.display='grid';
+    loginView(1,'Session cookie failed HMAC integrity check. Incident logged to audit trail.');
+    toast('Tampered session cookie detected and rejected.');
+  }
+  return {ok:res.ok,status:res.status,data};
+}
+
+/* ---------- login ---------- */
+function loginView(step=1,msg=''){
+  clearTotpTimer();
+  const r=ROLES[pick]||{email:'',label:''};
+  const roleOrder=['officer','auditor','customer','it'].filter(k=>ROLES[k]);
+
+  if(step===1){
+    $('#lbox').innerHTML=`
+      <form id="lform" autocomplete="off">
+      <h2>Sign in</h2><p class="muted" style="margin:4px 0 0">Choose a demo role, then enter your password.</p>
+      <div class="roles">${roleOrder.map(k=>`<button type="button" aria-pressed="${k===pick}" data-r="${k}">${esc(ROLES[k].label)}</button>`).join('')}</div>
+      <label for="em">Email</label><input id="em" type="email" value="${esc(r.email)}">
+      <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="vault2026">
+      <div class="err" id="err">${esc(msg)}</div>
+      <button type="submit" class="pri" id="go" style="width:100%;margin-top:8px">Continue</button>
+      <p class="muted" style="font-size:13px;margin:14px 0 0">Passwords are stored as salted Argon2id hashes. Three wrong attempts lock the account for 30 seconds.</p>
+      </form>`;
+    document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{pick=b.dataset.r;loginView(1);});
+    $('#lform').onsubmit=e=>{e.preventDefault();submitPassword();};
+    $('#pw').focus();
+  }else{
+    $('#lbox').innerHTML=`
+      <form id="lform" autocomplete="off">
+      <h2>Enter your one-time code</h2><p class="muted" style="margin:4px 0 0">Open your authenticator app and type the 6-digit code for SecureVault.</p>
+      <label for="otp">6-digit code</label><input id="otp" class="code mono" maxlength="6" inputmode="numeric" placeholder="••••••">
+      <div class="err" id="err">${esc(msg)}</div>
+      <button type="submit" class="pri" id="go" style="width:100%;margin-top:8px">Verify and sign in</button>
+      <button type="button" id="back" style="width:100%;margin-top:8px;border:0;color:var(--muted)">Back</button>
+      <div id="totp-box"></div>
+      </form>`;
+    $('#lform').onsubmit=e=>{e.preventDefault();submitOtp();};
+    $('#back').onclick=()=>loginView(1);
+    $('#otp').focus();
+    renderTotpHelper();
+    startTotpSync();
+  }
+}
+
+function renderTotpHelper(){
+  const box=$('#totp-box');
+  if(!box || !lastTotpDemo)return;
+  if(!$('#fill-otp')){
+    box.innerHTML=`
+      <div class="totp-helper">
+        <div class="row sp">
+          <div><b>Demo Authenticator (RFC 6238)</b><br><span id="totp-code" class="mono" style="font-size:15px;letter-spacing:.12em"></span> <span id="totp-rem" class="muted"></span></div>
+          <button type="button" class="sm" id="fill-otp">Fill code</button>
+        </div>
+      </div>`;
+    $('#fill-otp').onclick=()=>{
+      const inp=$('#otp');
+      if(inp && lastTotpDemo){inp.value=lastTotpDemo.code;inp.focus();}
+    };
+  }
+  $('#totp-code').textContent=lastTotpDemo.code;
+  $('#totp-rem').textContent=`· ${lastTotpDemo.remaining_seconds}s`;
+}
+
+function startTotpSync(){
+  if(!lastTotpDemo)return;
+  totpTimer=setInterval(async()=>{
+    const res=await api('/api/auth/totp-preview');
+    if(res.ok && res.data.code){
+      lastTotpDemo={...lastTotpDemo,...res.data};
+      renderTotpHelper();
+    }
+  },1000);
+}
+
+async function submitPassword(){
+  const email=$('#em').value.trim();
+  const password=$('#pw').value;
+  $('#go').disabled=true;
+  const res=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email,password})});
+  $('#go').disabled=false;
+  if(!res.ok){
+    loginView(1,res.data.error||'Sign-in failed.');
+    return;
+  }
+  lastTotpDemo=res.data.totp_demo||null;
+  loginView(2);
+}
+
+async function submitOtp(){
+  const code=$('#otp').value.trim();
+  $('#go').disabled=true;
+  const res=await api('/api/auth/verify-mfa',{method:'POST',body:JSON.stringify({code})});
+  $('#go').disabled=false;
+  if(!res.ok){
+    loginView(2,res.data.error||'Invalid code.');
+    return;
+  }
+  clearTotpTimer();
+  lastTotpDemo=null;
+  user=res.data.user;
+  role=user.role;
+  $('#login').style.display='none';
+  $('#app').style.display='grid';
+  go(user.default_page);
+}
+
+/* ---------- shell ---------- */
+function shell(){
+  const allowed=['apps','cust','audit','access','mine','sec','phish','threat']
+    .filter(k=>PAGES[k] && (ALLOW[k]||[]).includes(role));
+  $('#nav').innerHTML=`<div class="logo">SecureVault</div>`+allowed.map(k=>
+    `<button data-p="${k}" class="${k===page?'on':''}"><span>${esc(PAGES[k])}</span></button>`
+  ).join('')+
+  `<div class="me"><b style="color:#fff">${esc(user.name)}</b><br>${esc(user.label)}<br><button id="out" style="padding:6px 0;margin-top:6px;color:#fff;text-decoration:underline">Sign out</button></div>`;
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(b.dataset.p));
+  $('#out').onclick=async()=>{
+    await api('/api/auth/logout',{method:'POST'});
+    user=role=page=null;
+    history.replaceState(null,'',location.pathname);
+    $('#app').style.display='none';
+    $('#login').style.display='grid';
+    pick='officer';
+    loginView(1);
+  };
+}
+
+async function go(p){
+  page=p;
+  if(location.hash!=='#'+p)history.replaceState(null,'','#'+p);
+  shell();
+  const gate=await api('/api/rbac/check/'+encodeURIComponent(p),{method:'POST'});
+  if(gate.status===401)return;
+  if(!gate.ok){
+    $('#view').innerHTML=`<div class="denied"><div style="font-size:40px">🔒</div><h2>You don’t have access to ${esc(PAGES[p]||p)}</h2><p class="muted">Your role (${esc(user.label)}) can’t open this page. This attempt was recorded in the audit log.</p></div>`;
+    return;
+  }
+  await V[p]();
+}
+
+const head=(t,s)=>`<div class="head"><h1>${esc(t)}</h1><p>${esc(s)}</p></div>`;
+
+const V={
+  async apps(){
+    const res=await api('/api/applications');
+    if(!res.ok)return;
+    const apps=res.data.applications||[];
+    const pend=apps.filter(a=>a.status==='Pending').length;
+    const approved=apps.filter(a=>a.status==='Approved').length;
+    $('#view').innerHTML=head('Loan applications','Review and decide. Each decision is digitally signed with Ed25519 and logged.')+
+      `<div class="grid">
+        <div class="card stat"><b>${pend}</b>awaiting a decision</div>
+        <div class="card stat"><b>${approved}</b>approved today</div>
+        <div class="card stat"><b>1 click</b>to approve low-risk loans</div>
+      </div>
+      <div class="wrap"><table>
+        <tr><th>Application</th><th>Applicant</th><th>Amount</th><th>Risk</th><th>Status</th><th></th></tr>
+        ${apps.map(a=>`<tr>
+          <td class="mono">${esc(a.id)}</td>
+          <td>${esc(a.customer_name)}</td>
+          <td>${fmt(a.amount)}</td>
+          <td><span class="tag ${a.risk==='High'?'b':a.risk==='Medium'?'w':''}">${esc(a.risk)}</span></td>
+          <td>${esc(a.status)}</td>
+          <td class="row" style="gap:6px">
+            ${a.status==='Pending'
+              ?`<button class="sm pri" data-d="Approved" data-i="${esc(a.id)}">Approve</button><button class="sm bad" data-d="Rejected" data-i="${esc(a.id)}">Reject</button>`
+              :`<span class="mono muted" title="Full Ed25519 signature: ${esc(a.decision_signature||'')}">sig ${esc((a.decision_signature||'').slice(0,12))}</span>`}
+            <button class="sm" data-v="${esc(a.id)}">Open</button>
+          </td>
+        </tr>`).join('')}
+      </table></div>`;
+    document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>decide(b.dataset.i,b.dataset.d,false));
+    document.querySelectorAll('[data-v]').forEach(b=>b.onclick=async()=>{
+      await go('cust');
+      await openCust(b.dataset.v);
+    });
+  },
+
+  async cust(){
+    const res=await api('/api/customers');
+    if(!res.ok)return;
+    const rows=res.data.customers||[];
+    $('#view').innerHTML=head('Customer records','National ID and income are encrypted at rest (AES-256-GCM) and hidden until you open a record. Opening one is logged.')+
+      `<div class="wrap"><table>
+        <tr><th>Customer</th><th>National ID</th><th>Income</th><th></th></tr>
+        ${rows.map(a=>`<tr>
+          <td>${esc(a.customer_name)}</td>
+          <td class="mono">${esc(a.national_id_masked)}</td>
+          <td class="muted">hidden (AES-256-GCM)</td>
+          <td><button class="sm" data-v="${esc(a.id)}">Open record</button></td>
+        </tr>`).join('')}
+      </table></div><div id="rec"></div>`;
+    document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>openCust(b.dataset.v));
+  },
+
+  async audit(){
+    const res=await api('/api/audit?record_view=1');
+    if(!res.ok)return;
+    $('#view').innerHTML=head('Audit log','Each entry carries the SHA-256 fingerprint of the one before it plus an Ed25519 signature. Editing any entry breaks the chain.')+
+      `<div class="row" style="margin-bottom:14px">
+        <button class="pri" id="ver">Verify log integrity</button>
+        <button id="tam">Simulate tampering</button>
+        <button id="rst">Restore signed backup</button>
+      </div>
+      <div id="vr"></div>
+      <div class="wrap"><table class="log" id="lt"></table></div>
+      <h3 class="sec">Signed loan decisions (Ed25519)</h3>
+      <div class="wrap"><table id="dt"></table></div>`;
+
+    drawLog(res.data.entries||[],-1);
+    drawDecisions(res.data.signed_decisions||[]);
+
+    $('#ver').onclick=async()=>{
+      const vr=await api('/api/audit/verify',{method:'POST'});
+      if(!vr.ok)return;
+      const d=vr.data;
+      const latest=await api('/api/audit');
+      drawLog(latest.data.entries||[],d.broken_index);
+      drawDecisions(latest.data.signed_decisions||[]);
+      $('#vr').innerHTML=d.valid && d.decisions_valid
+        ?`<div class="banner g">${esc(d.reason)} All ${d.decisions_checked} loan decision Ed25519 signatures verified.</div>`
+        :`<div class="banner b"><b>Tampering detected at entry #${d.broken_seq}.</b> ${esc(d.reason)} Restore from signed backup and investigate.</div>`;
+    };
+
+    $('#tam').onclick=async()=>{
+      const tr=await api('/api/audit/simulate-tamper',{method:'POST'});
+      if(!tr.ok){toast(tr.data.error||'Could not simulate tampering.');return;}
+      toast(tr.data.message);
+      const latest=await api('/api/audit');
+      drawLog(latest.data.entries||[],-1);
+      $('#vr').innerHTML='';
+    };
+
+    $('#rst').onclick=async()=>{
+      const rr=await api('/api/audit/restore',{method:'POST'});
+      if(!rr.ok){toast(rr.data.error||'Restore failed.');return;}
+      toast(`Restored ${rr.data.restored_count} entries from signed backup.`);
+      const latest=await api('/api/audit');
+      drawLog(latest.data.entries||[],-1);
+      $('#vr').innerHTML='<div class="banner g">Audit log restored from Ed25519-signed backup snapshot. Run Verify to confirm.</div>';
+    };
+  },
+
+  async access(){
+    const res=await api('/api/access-matrix');
+    if(!res.ok)return;
+    const M=res.data.matrix||[];
+    $('#view').innerHTML=head('Access matrix','Role-based access: each person gets the least access their job needs.')+
+      `<div class="wrap"><table>
+        <tr><th>Action</th><th>Loan officer</th><th>Auditor</th><th>Customer</th><th>IT operations</th></tr>
+        ${M.map(r=>`<tr>
+          <td>${esc(r.action)}</td>
+          <td>${r.officer==='–'?'<span class="muted">–</span>':esc(r.officer)}</td>
+          <td>${r.auditor==='–'?'<span class="muted">–</span>':esc(r.auditor)}</td>
+          <td>${r.customer==='–'?'<span class="muted">–</span>':esc(r.customer)}</td>
+          <td>${r.it==='–'?'<span class="muted">–</span>':esc(r.it)}</td>
+        </tr>`).join('')}
+      </table></div>
+      <div class="banner g" style="margin-top:16px">Nobody can edit or delete audit entries. Even IT operations can only read them.</div>`;
+  },
+
+  async mine(){
+    const res=await api('/api/my-loan');
+    if(!res.ok)return;
+    const a=res.data.loan;
+    $('#view').innerHTML=head('My loan',`Hello ${a.customer_name.split(' ')[0]}. Here is where your loan stands.`)+
+      `<div class="card">
+        <div class="row sp"><h2>${fmt(a.amount)} over ${a.term_months} months</h2><span class="tag ${a.status==='Approved'?'':a.status==='Rejected'?'b':'w'}">${esc(a.status)}</span></div>
+        <p class="muted">Application ${esc(a.id)}</p>
+        <div class="bar"><i style="width:${a.status==='Approved'?'25':'0'}%"></i></div>
+        <p class="muted" style="font-size:13px">${a.status==='Approved'?'3 of 12 repayments made':a.status==='Rejected'?'This application was not approved.':'Your application is being reviewed by a loan officer.'}</p>
+      </div>
+      <h3 class="sec">Your details</h3>
+      <div class="card"><dl class="detail">
+        <dt>National ID</dt><dd class="mono">${esc(a.national_id_masked)}</dd>
+        <dt>Monthly income</dt><dd>${fmt(a.monthly_income)}</dd>
+        <dt>Repayment history</dt><dd>${esc(a.repayment_history)}</dd>
+        <dt>Data protection</dt><dd class="mono">${esc(a.encryption)}</dd>
+      </dl></div>
+      <h3 class="sec">Account protection</h3>
+      <div class="card row sp"><div><b>Two-step sign-in is on</b><br><span class="muted">You’ll need a code from your authenticator app each time you sign in.</span></div><span class="tag">Active</span></div>`;
+  },
+
+  async sec(){
+    const res=await api('/api/security/network');
+    if(!res.ok)return;
+    const d=res.data;
+    const alerts=d.alerts||[];
+    const rules=d.firewall_rules||[];
+    const topAlert=alerts.find(a=>a.severity==='high')||alerts[0];
+
+    $('#view').innerHTML=head('Network defence','Three machines: one server, two workstations. Rules are default-deny.')+
+      (topAlert?`<div class="banner b"><b>${esc(topAlert.event)}.</b> ${esc(topAlert.details)}</div>`:'')+
+      `<div class="grid">
+        <div class="card stat"><b>${d.machines_monitored}</b>machines monitored</div>
+        <div class="card stat"><b>${alerts.length}</b>alerts recorded</div>
+        <div class="card stat"><b>${d.threshold_events} / ${d.threshold_window_s} s</b>alert threshold</div>
+      </div>
+      <div class="row" style="margin-bottom:16px">
+        <button class="pri" id="sim-arp">Simulate ARP spoof (6/10s)</button>
+        <button id="sim-scan">Simulate port scan (42 ports)</button>
+      </div>
+      <h3 class="sec">Firewall rules</h3>
+      <div class="wrap"><table>
+        <tr><th>Rule</th><th>From</th><th>To</th><th>Action</th><th>State</th></tr>
+        ${rules.map(r=>`<tr>
+          <td>${esc(r.rule_name)}</td>
+          <td>${esc(r.source)}</td>
+          <td>${esc(r.destination)}</td>
+          <td><span class="tag ${r.action==='Block'?'b':''}">${esc(r.action)}</span></td>
+          <td>${r.rule_name.toLowerCase().startsWith('everything')
+            ?'<span class="muted">Locked</span>'
+            :`<button class="sm" data-fw="${r.id}">${r.enabled?'Enabled':'Disabled'}</button>`}</td>
+        </tr>`).join('')}
+      </table></div>
+      <h3 class="sec">Alerts</h3>
+      <div class="wrap"><table>
+        <tr><th>Time</th><th>Event</th><th>Source</th><th>Response</th></tr>
+        ${alerts.map(a=>`<tr>
+          <td class="mono">${esc(a.timestamp)}</td>
+          <td>${esc(a.event)}</td>
+          <td class="mono">${esc(a.source_ip)}</td>
+          <td><span class="tag ${a.response==='Blocked'?'b':'w'}">${esc(a.response)}</span></td>
+        </tr>`).join('')}
+      </table></div>
+      <p class="muted" style="font-size:13px">Threshold: we alert and auto-block only after ${d.threshold_events} repeated events in ${d.threshold_window_s} seconds, so one stray packet doesn’t raise a false alarm.</p>
+      <h3 class="sec">Live host ARP table check</h3>
+      <div class="card">
+        <div class="row sp">
+          <div><b>OS ARP cache scanned</b><br><span class="muted">${d.arp_table.available?`${d.arp_table.entry_count} unicast entries checked · ${d.arp_table.duplicate_macs.length} duplicate MAC(s) detected`:'ARP scan unavailable'}</span></div>
+          <span class="tag ${d.arp_table.duplicate_macs && d.arp_table.duplicate_macs.length?'b':''}">${d.arp_table.duplicate_macs && d.arp_table.duplicate_macs.length?'Duplicate MAC':'Clean'}</span>
+        </div>
+      </div>`;
+
+    $('#sim-arp').onclick=async()=>{
+      const r=await api('/api/security/simulate-attack',{method:'POST',body:JSON.stringify({type:'arp_spoof'})});
+      if(r.ok){toast('ARP spoof burst crossed 5/10s threshold — host auto-blocked.');V.sec();}
+    };
+    $('#sim-scan').onclick=async()=>{
+      const r=await api('/api/security/simulate-attack',{method:'POST',body:JSON.stringify({type:'port_scan'})});
+      if(r.ok){toast('Port scan detected (42 ports) and logged.');V.sec();}
+    };
+    document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=async()=>{
+      const r=await api('/api/security/firewall/'+b.dataset.fw+'/toggle',{method:'POST'});
+      if(r.ok){toast('Firewall rule updated and recorded in audit log.');V.sec();}
+    });
+  },
+
+  async phish(){
+    const res=await api('/api/security/phishing');
+    if(!res.ok)return;
+    const p=res.data;
+    $('#view').innerHTML=head('Phishing exercise',p.scope||'Consented test sent to our own 3-person team only.')+
+      `<div class="banner g">${esc(p.consent_statement)}</div>
+      <div class="grid">
+        <div class="card stat"><b>${p.metrics.emails_sent}</b>emails sent</div>
+        <div class="card stat"><b>${p.metrics.clicked_link}</b>clicked the link</div>
+        <div class="card stat"><b>${p.metrics.entered_password}</b>entered a password</div>
+        <div class="card stat"><b>${p.metrics.reported}</b>reported it</div>
+      </div>
+      <h3 class="sec">What we plan to do about it</h3>
+      <div class="card"><ul style="margin:0;padding-left:18px;display:grid;gap:6px">
+        ${(p.countermeasures||[]).map(c=>`<li>${esc(c)}</li>`).join('')}
+      </ul></div>`;
+  },
+
+  async threat(){
+    const res=await api('/api/security/threats');
+    if(!res.ok)return;
+    const t=res.data;
+    $('#view').innerHTML=head('Top three threats','Specific to this design, with how we reduce each.')+
+      `<div class="wrap"><table>
+        <tr><th>Threat</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr>
+        ${(t.top_threats||[]).map(r=>`<tr>
+          <td>${esc(r.threat)}</td>
+          <td><span class="tag ${r.likelihood==='High'?'b':'w'}">${esc(r.likelihood)}</span></td>
+          <td><span class="tag ${r.impact==='High'?'b':'w'}">${esc(r.impact)}</span></td>
+          <td>${esc(r.mitigation)}</td>
+        </tr>`).join('')}
+      </table></div>
+      <h3 class="sec">Not defended in this version</h3>
+      <div class="card muted">${esc(t.not_defended)}</div>
+      <h3 class="sec">Active cryptographic controls</h3>
+      <div class="card"><dl class="detail" style="margin:0">
+        <dt>Passwords</dt><dd class="mono">${esc(t.crypto_summary.passwords)}</dd>
+        <dt>Data at rest</dt><dd class="mono">${esc(t.crypto_summary.at_rest)}</dd>
+        <dt>Data in transit</dt><dd class="mono">${esc(t.crypto_summary.in_transit)}</dd>
+        <dt>Integrity & logs</dt><dd class="mono">${esc(t.crypto_summary.integrity)}</dd>
+        <dt>Sessions</dt><dd class="mono">${esc(t.crypto_summary.sessions)}</dd>
+      </dl></div>`;
+  }
+};
+
+async function decide(id,decision,confirmed){
+  const res=await api('/api/applications/'+encodeURIComponent(id)+'/decide',{
+    method:'POST',
+    body:JSON.stringify({decision,confirmed_high_risk:confirmed})
+  });
+  if(!res.ok){toast(res.data.error||'Decision failed.');return;}
+  if(res.data.requires_confirmation){
+    const a=res.data.application;
+    modal(
+      `<h2>High-risk loan</h2>
+       <p>${esc(a.customer_name)} asked for ${fmt(a.amount)} against ${fmt(a.monthly_income)} monthly income. Confirm that you want to approve it.</p>
+       <div class="row" style="justify-content:flex-end"><button id="no">Cancel</button><button class="pri" id="yes">Approve loan</button></div>`,
+      ()=>decide(id,decision,true)
+    );
+    return;
+  }
+  toast(`${id} ${decision.toLowerCase()} and signed with Ed25519 (${res.data.signature_short}).`);
+  V.apps();
+}
+
+function modal(html,onYes){
+  $('#slot').innerHTML=`<div class="modal"><div class="card">${html}</div></div>`;
+  $('#no').onclick=()=>$('#slot').innerHTML='';
+  $('#yes').onclick=async()=>{$('#slot').innerHTML='';await onYes();};
+}
+
+async function openCust(id){
+  const res=await api('/api/customers/'+encodeURIComponent(id));
+  if(!res.ok){toast(res.data.error||'Could not open customer record.');return;}
+  const a=res.data.record;
+  const meta=a.encryption_meta?.national_id;
+  $('#rec').innerHTML=`
+    <div class="card" style="margin-top:16px">
+      <div class="row sp"><h2>${esc(a.customer_name)}</h2><span class="tag">AES-256-GCM decrypted</span></div>
+      <dl class="detail">
+        <dt>National ID</dt><dd class="mono">${esc(a.national_id)}</dd>
+        <dt>Monthly income</dt><dd>${fmt(a.monthly_income)}</dd>
+        <dt>Requested</dt><dd>${fmt(a.amount)} over ${a.term_months} months</dd>
+        <dt>Repayment history</dt><dd>${esc(a.repayment_history)}</dd>
+      </dl>
+      ${meta?`<p class="mono muted" style="margin:0 0 6px">Ciphertext verified · nonce ${esc(meta.nonce_hex)} · ${meta.tag_bits}-bit GCM tag</p>`:''}
+      <p class="muted" style="font-size:13px;margin:0">This view was recorded in the audit log.</p>
+    </div>`;
+  $('#rec').scrollIntoView({behavior:'smooth'});
+}
+
+function drawLog(entries,badIdx=-1){
+  const tbl=$('#lt');
+  if(!tbl)return;
+  tbl.innerHTML=`<tr><th>#</th><th>Time</th><th>Who</th><th>Action</th><th>Target</th><th>Fingerprint</th></tr>`+
+    entries.map((e,i)=>`<tr class="${i===badIdx?'broken':''}">
+      <td>${e.seq}</td>
+      <td class="mono">${esc(e.timestamp)}</td>
+      <td>${esc(e.actor_name)}</td>
+      <td>${esc(e.action)}${e.result==='denied'?' <span class="tag b">denied</span>':''}</td>
+      <td>${esc(e.target)}</td>
+      <td class="mono" title="Full SHA-256: ${esc(e.entry_hash)}">${esc(e.entry_hash.slice(0,14))}…</td>
+    </tr>`).join('');
+}
+
+function drawDecisions(list){
+  const tbl=$('#dt');
+  if(!tbl)return;
+  tbl.innerHTML=`<tr><th>Application</th><th>Decision</th><th>Amount</th><th>Officer</th><th>Ed25519 Signature</th><th>Status</th></tr>`+
+    list.map(d=>`<tr>
+      <td class="mono">${esc(d.id)}</td>
+      <td>${esc(d.status)}</td>
+      <td>${fmt(d.amount)}</td>
+      <td class="mono">${esc(d.decided_by)}</td>
+      <td class="mono">${esc(d.signature_short)}…</td>
+      <td><span class="tag ${d.signature_valid?'':'b'}">${d.signature_valid?'Valid':'Invalid'}</span></td>
+    </tr>`).join('');
+}
+
+window.addEventListener('hashchange',()=>{
+  const h=location.hash.replace(/^#/,'');
+  if(user && h && PAGES[h] && h!==page)go(h);
+});
+
+async function boot(){
+  const meta=await api('/api/demo/roles');
+  if(meta.ok){
+    ROLES=meta.data.roles||{};
+    PAGES=meta.data.pages||{};
+    ALLOW=meta.data.allow||{};
+    const tlsLabel=meta.data.tls_active?'HTTPS (TLS 1.2/1.3)':'HTTP dev mode';
+    $('#proto-foot').textContent=`${tlsLabel} · demo password: vault2026 · RFC 6238 TOTP MFA`;
+  }
+  const me=await api('/api/auth/me');
+  if(me.ok && me.data.user){
+    user=me.data.user;
+    role=user.role;
+    $('#login').style.display='none';
+    $('#app').style.display='grid';
+    const initial=location.hash.replace(/^#/,'');
+    go(initial && PAGES[initial]?initial:user.default_page);
+    return;
+  }
+  loginView(1);
+}
+
+boot();
+</script>
+</body>
+</html>

@@ -24,10 +24,11 @@ from functools import wraps
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from flask import Flask, g, jsonify, make_response, request, send_from_directory
+from flask import Flask, Response, g, jsonify, make_response, request, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import config
+from serverless_assets import INDEX_HTML, PHISHING_RESULTS
 from db.database import (
     add_network_alert,
     decrypt_customer_record,
@@ -259,8 +260,16 @@ def require_auth(
 # Frontend Serving
 # ---------------------------------------------------------------------------
 @app.route("/")
+@app.route("/index.html")
+@app.route("/api/index")
 def index():
-    return send_from_directory(app.static_folder, "index.html")
+    for candidate in (
+        config.BASE_DIR / "static" / "index.html",
+        config.BASE_DIR / "templates" / "index.html",
+    ):
+        if candidate.is_file():
+            return send_from_directory(str(candidate.parent), candidate.name)
+    return Response(INDEX_HTML, mimetype="text/html; charset=utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -1042,7 +1051,7 @@ def get_phishing_report():
     if PHISHING_RESULTS_PATH.exists():
         data = json.loads(PHISHING_RESULTS_PATH.read_text(encoding="utf-8"))
         return jsonify(data)
-    return jsonify({"error": "Phishing report data missing."}), 404
+    return jsonify(PHISHING_RESULTS)
 
 
 @app.route("/api/security/threats", methods=["GET"])

@@ -26,29 +26,31 @@ PAGES: Dict[str, str] = {
     "cust": "Customer records",
     "audit": "Audit log",
     "access": "Access matrix",
-    "mine": "My loan",
+    "cdash": "Dashboard",
+    "mine": "Loans",
     "sec": "Network defence",
     "phish": "Phishing exercise",
     "threat": "Threats",
 }
 
-# Canonical page-level permissions (matches UI prototype ALLOW map exactly)
+# Canonical page-level permissions (matches UI prototype ALLOW map)
 PAGE_ALLOW: Dict[str, List[str]] = {
     "apps": ["officer"],
     "cust": ["officer"],
     "audit": ["auditor"],
     "access": ["auditor", "it"],
+    "cdash": ["customer"],
     "mine": ["customer"],
     "sec": ["it"],
     "phish": ["it"],
     "threat": ["it"],
 }
 
-# Default landing page per role after MFA login
+# Default landing page per role after sign-in
 DEFAULT_PAGE: Dict[str, str] = {
     "officer": "apps",
     "auditor": "audit",
-    "customer": "mine",
+    "customer": "cdash",
     "it": "sec",
 }
 

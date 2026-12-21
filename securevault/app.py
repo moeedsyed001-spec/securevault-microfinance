@@ -36,6 +36,7 @@ from db.database import (
     get_connection,
     get_user_totp_secret,
     init_db,
+    mask_national_id,
 )
 from network_defense.ids_monitor import IDSMonitor
 from security.audit import (
@@ -977,39 +978,155 @@ def get_access_matrix():
 # Customer Endpoints (Tasks 2 & 4 — strict ownership enforcement)
 # ---------------------------------------------------------------------------
 @app.route("/api/my-loan", methods=["GET"])
-@require_auth(allowed_roles=["customer"], resource_name="My loan")
+@require_auth(allowed_roles=["customer"], resource_name="My loans")
 def get_my_loan():
     conn = get_db()
-    row = conn.execute(
-        "SELECT * FROM loan_applications WHERE customer_email = ? LIMIT 1",
+    rows = conn.execute(
+        "SELECT * FROM loan_applications WHERE customer_email = ? ORDER BY id DESC",
         (g.user["email"],),
-    ).fetchone()
-    if row is None:
+    ).fetchall()
+    if not rows:
         return jsonify({"error": "No loan application found for your account."}), 404
-
-    # Explicit ownership check (defense-in-depth against IDOR)
-    if not is_owner(g.user["email"], row["customer_email"]):
-        return jsonify({"error": "Ownership verification failed."}), 403
 
     user_row = conn.execute(
         "SELECT mfa_enabled FROM users WHERE email = ?", (g.user["email"],)
     ).fetchone()
-    rec = decrypt_customer_record(row, crypto)
-    return jsonify(
-        {
-            "loan": {
+    mfa_active = bool(user_row["mfa_enabled"]) if user_row else False
+
+    loans = []
+    for row in rows:
+        # Explicit ownership check (defense-in-depth against IDOR)
+        if not is_owner(g.user["email"], row["customer_email"]):
+            return jsonify({"error": "Ownership verification failed."}), 403
+        rec = decrypt_customer_record(row, crypto)
+        loans.append(
+            {
                 "id": rec["id"],
                 "customer_name": rec["customer_name"],
                 "amount": rec["amount"],
                 "term_months": rec["term_months"],
+                "risk": rec["risk"],
                 "status": rec["status"],
+                "national_id": rec["national_id"],
                 "national_id_masked": rec["national_id_masked"],
                 "monthly_income": rec["monthly_income"],
                 "repayment_history": rec["repayment_history"],
-                "mfa_active": bool(user_row["mfa_enabled"]) if user_row else False,
+                "decided_at": rec["decided_at"],
+                "decision_signature": rec["decision_signature"],
+                "mfa_active": mfa_active,
                 "encryption": "AES-256-GCM at rest · TLS in transit",
             }
-        }
+        )
+
+    # Primary/initial loan remains first seeded or most recent
+    latest = loans[0]
+    summary = {
+        "total_loans": len(loans),
+        "pending_count": sum(1 for x in loans if x["status"] == "Pending"),
+        "approved_count": sum(1 for x in loans if x["status"] == "Approved"),
+        "total_requested": sum(int(x["amount"]) for x in loans),
+        "monthly_income": latest["monthly_income"],
+        "mfa_active": mfa_active,
+    }
+    return jsonify({"loan": latest, "loans": loans, "summary": summary})
+
+
+@app.route("/api/my-loans/apply", methods=["POST"])
+@require_auth(allowed_roles=["customer"], resource_name="Apply for loan")
+def apply_for_loan():
+    """Allow an authenticated Customer to submit a new micro-loan with AES-256-GCM encrypted PII."""
+    body = request.get_json(silent=True) or {}
+    try:
+        amount = int(body.get("amount", 0))
+        term_months = int(body.get("term_months", 12))
+        monthly_income = int(body.get("monthly_income", 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Amount, term, and monthly income must be valid numbers."}), 400
+
+    national_id = (body.get("national_id") or "").strip()
+    purpose = (body.get("purpose") or "Personal micro-finance").strip()[:120]
+
+    if amount < 5000 or amount > 500000:
+        return jsonify({"error": "Loan amount must be between PKR 5,000 and PKR 500,000."}), 400
+    if term_months not in (6, 12, 18, 24):
+        return jsonify({"error": "Repayment term must be 6, 12, 18, or 24 months."}), 400
+    if monthly_income < 10000:
+        return jsonify({"error": "Monthly income must be at least PKR 10,000."}), 400
+    if len(national_id) < 8:
+        return jsonify({"error": "Please provide a valid National ID (e.g. 35202-1234567-1)."}), 400
+
+    # Risk scoring aligned with officer workflow (High risk triggers officer confirmation modal)
+    if amount > monthly_income * 1.5:
+        risk = "High"
+    elif amount > monthly_income * 0.9:
+        risk = "Medium"
+    else:
+        risk = "Low"
+
+    conn = get_db()
+    last_row = conn.execute("SELECT id FROM loan_applications ORDER BY id DESC LIMIT 1").fetchone()
+    next_num = 1046
+    if last_row and str(last_row["id"]).startswith("A-"):
+        try:
+            next_num = int(str(last_row["id"]).split("-")[1]) + 1
+        except ValueError:
+            pass
+    app_id = f"A-{next_num}"
+
+    repayment_note = f"New application · Purpose: {purpose}"
+    nid_enc = crypto.encrypt_field(national_id, aad=f"app:{app_id}:national_id", purpose="pii")
+    inc_enc = crypto.encrypt_field(
+        str(monthly_income), aad=f"app:{app_id}:monthly_income", purpose="pii"
+    )
+    rep_enc = crypto.encrypt_field(
+        repayment_note, aad=f"app:{app_id}:repayment_history", purpose="pii"
+    )
+
+    conn.execute(
+        """
+        INSERT INTO loan_applications (
+            id, customer_name, customer_email, amount, term_months, risk, status,
+            national_id_masked, national_id_enc, monthly_income_enc, repayment_history_enc
+        ) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?)
+        """,
+        (
+            app_id,
+            g.user["name"],
+            g.user["email"],
+            amount,
+            term_months,
+            risk,
+            mask_national_id(national_id),
+            nid_enc,
+            inc_enc,
+            rep_enc,
+        ),
+    )
+    conn.commit()
+
+    append_audit_log(
+        conn,
+        crypto,
+        actor_name=g.user["name"],
+        actor_email=g.user["email"],
+        actor_role=g.user["role"],
+        action="LOAN APPLIED",
+        target=f"{app_id} · PKR {amount:,} ({term_months}m · {risk} risk · AES-256-GCM encrypted)",
+        result="ok",
+    )
+
+    return (
+        jsonify(
+            {
+                "ok": True,
+                "id": app_id,
+                "amount": amount,
+                "term_months": term_months,
+                "risk": risk,
+                "status": "Pending",
+            }
+        ),
+        201,
     )
 
 

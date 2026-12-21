@@ -141,18 +141,37 @@ def run_all_tests() -> None:
 
     client.post("/api/auth/logout")
 
-    # 8. Customer Ownership & Isolation (Direct Password-Only Sign-In — No TOTP)
+    # 8. Customer Ownership, Dashboard, Loan Application & Isolation (No TOTP)
     r_cust_login = client.post(
         "/api/auth/login", json={"email": "ayesha.khan@mail.pk", "password": "vault2026"}
     )
     assert r_cust_login.status_code == 200 and r_cust_login.get_json().get("step") == "done"
+    assert r_cust_login.get_json()["user"]["default_page"] == "cdash"
     r_mine = client.get("/api/my-loan")
     assert r_mine.status_code == 200 and r_mine.get_json()["loan"]["id"] == "A-1041"
     assert r_mine.get_json()["loan"]["mfa_active"] is False
     assert r_mine.get_json()["loan"]["national_id_masked"].startswith("•••••")
+    r_apply = client.post(
+        "/api/my-loans/apply",
+        json={
+            "amount": 50000,
+            "term_months": 12,
+            "monthly_income": 85000,
+            "national_id": "35202-1234567-1",
+            "purpose": "Shop inventory",
+        },
+    )
+    assert r_apply.status_code == 201 and r_apply.get_json()["id"] == "A-1046"
+    # Verify newly submitted application PII is encrypted in SQLite
+    raw_conn2 = sqlite3.connect(config.DB_PATH)
+    new_enc = raw_conn2.execute(
+        "SELECT national_id_enc FROM loan_applications WHERE id='A-1046'"
+    ).fetchone()[0]
+    raw_conn2.close()
+    assert new_enc.startswith("enc:v1:") and "35202-1234567-1" not in new_enc
     r_idor = client.get("/api/customers/A-1042")
     assert r_idor.status_code == 403
-    print("[PASS] 08. Customer direct password-only login (no TOTP); sees only own loan; cross-customer blocked")
+    print("[PASS] 08. Customer password-only login, Dashboard/Loans, encrypted loan apply (A-1046) & IDOR blocked")
     client.post("/api/auth/logout")
 
     # 9. Adverse Condition B: Auditor Verifies Chain -> Tamper Detected -> Signed Backup Restored

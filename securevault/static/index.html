@@ -21,7 +21,9 @@ button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 button.bad{color:var(--bad);border-color:var(--bad)}button.sm{padding:4px 10px;font-size:13px}
-input{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+input,select{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+@media(max-width:800px){.formgrid{grid-template-columns:1fr}}
 label{display:block;font-weight:600;font-size:13px;margin:14px 0 4px}
 .muted{color:var(--muted)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
 /* login */
@@ -251,7 +253,7 @@ async function submitOtp(){
 
 /* ---------- shell ---------- */
 function shell(){
-  const allowed=['apps','cust','audit','access','mine','sec','phish','threat']
+  const allowed=['apps','cust','audit','access','cdash','mine','sec','phish','threat']
     .filter(k=>PAGES[k] && (ALLOW[k]||[]).includes(role));
   $('#nav').innerHTML=`<div class="logo">SecureVault</div>`+allowed.map(k=>
     `<button data-p="${k}" class="${k===page?'on':''}"><span>${esc(PAGES[k])}</span></button>`
@@ -403,28 +405,137 @@ const V={
       <div class="banner g" style="margin-top:16px">Nobody can edit or delete audit entries. Even IT operations can only read them.</div>`;
   },
 
+  async cdash(){
+    const res=await api('/api/my-loan');
+    if(!res.ok)return;
+    const a=res.data.loan;
+    const s=res.data.summary||{};
+    $('#view').innerHTML=head('Dashboard',`Welcome back, ${a.customer_name.split(' ')[0]}. Here is an overview of your account and loans.`)+
+      `<div class="grid">
+        <div class="card stat"><b>${s.total_loans||1}</b>loan application${(s.total_loans||1)===1?'':'s'}</div>
+        <div class="card stat"><b>${fmt(s.total_requested||a.amount)}</b>total requested</div>
+        <div class="card stat"><b>${s.pending_count??0}</b>awaiting review</div>
+      </div>
+      <div class="card">
+        <div class="row sp">
+          <div>
+            <h2 style="margin-bottom:2px">Latest loan · ${fmt(a.amount)} over ${a.term_months} months</h2>
+            <p class="muted" style="margin:0">Application ${esc(a.id)} · ${esc(a.risk)} risk</p>
+          </div>
+          <span class="tag ${a.status==='Approved'?'':a.status==='Rejected'?'b':'w'}">${esc(a.status)}</span>
+        </div>
+        <div class="bar" style="margin:14px 0 8px"><i style="width:${a.status==='Approved'?'25':'0'}%"></i></div>
+        <p class="muted" style="font-size:13px;margin:0 0 14px">${a.status==='Approved'?'3 of 12 repayments made':a.status==='Rejected'?'This application was not approved.':'Your application is being reviewed by a loan officer.'}</p>
+        <div class="row">
+          <button class="pri" id="dash-apply">Apply for a new loan</button>
+          <button id="dash-loans">View all loans</button>
+        </div>
+      </div>
+      <h3 class="sec">Account protection</h3>
+      <div class="card row sp">${a.mfa_active
+        ?'<div><b>Two-step sign-in is on</b><br><span class="muted">You’ll need a code from your authenticator app each time you sign in.</span></div><span class="tag">Active</span>'
+        :'<div><b>Password + lockout protection</b><br><span class="muted">Protected with salted Argon2id hashing and 3-attempt lockout (TOTP MFA optional for customers; mandatory for staff).</span></div><span class="tag">Standard</span>'}</div>
+      <div class="card row sp" style="margin-top:10px">
+        <div><b>Encrypted financial profile</b><br><span class="muted">Your National ID (${esc(a.national_id_masked)}) and income are protected with ${esc(a.encryption)}.</span></div>
+        <span class="tag">Protected</span>
+      </div>`;
+    $('#dash-apply').onclick=async()=>{window._openApplyForm=true;await go('mine');};
+    $('#dash-loans').onclick=()=>go('mine');
+  },
+
   async mine(){
     const res=await api('/api/my-loan');
     if(!res.ok)return;
     const a=res.data.loan;
-    $('#view').innerHTML=head('My loan',`Hello ${a.customer_name.split(' ')[0]}. Here is where your loan stands.`)+
-      `<div class="card">
-        <div class="row sp"><h2>${fmt(a.amount)} over ${a.term_months} months</h2><span class="tag ${a.status==='Approved'?'':a.status==='Rejected'?'b':'w'}">${esc(a.status)}</span></div>
-        <p class="muted">Application ${esc(a.id)}</p>
-        <div class="bar"><i style="width:${a.status==='Approved'?'25':'0'}%"></i></div>
-        <p class="muted" style="font-size:13px">${a.status==='Approved'?'3 of 12 repayments made':a.status==='Rejected'?'This application was not approved.':'Your application is being reviewed by a loan officer.'}</p>
+    const loans=res.data.loans||[a];
+    const showForm=Boolean(window._openApplyForm);
+    window._openApplyForm=false;
+
+    $('#view').innerHTML=head('Loans','Review your loan applications or apply for a new micro-loan. All sensitive fields are encrypted at rest with AES-256-GCM.')+
+      `<div class="row sp" style="margin-bottom:14px">
+        <button class="pri" id="toggle-apply">${showForm?'Hide application form':'+ Apply for a new loan'}</button>
+        <span class="muted" style="font-size:13px">${loans.length} application${loans.length===1?'':'s'} on file</span>
       </div>
+      <div id="apply-wrap" style="display:${showForm?'block':'none'};margin-bottom:20px">
+        <div class="card">
+          <h2 style="margin-bottom:4px">Apply for a micro-loan</h2>
+          <p class="muted" style="margin:0 0 8px;font-size:13.5px">Submitted applications are encrypted with AES-256-GCM, recorded in the audit log, and routed to a loan officer for review.</p>
+          <form id="loan-form">
+            <div class="formgrid">
+              <div><label for="la-amt">Loan amount (PKR)</label><input id="la-amt" type="number" min="5000" max="500000" step="1000" value="50000" required></div>
+              <div><label for="la-term">Repayment term</label>
+                <select id="la-term">
+                  <option value="6">6 months</option>
+                  <option value="12" selected>12 months</option>
+                  <option value="18">18 months</option>
+                  <option value="24">24 months</option>
+                </select>
+              </div>
+              <div><label for="la-inc">Monthly income (PKR)</label><input id="la-inc" type="number" min="10000" step="1000" value="${esc(a.monthly_income)}" required></div>
+              <div><label for="la-nid">National ID (CNIC)</label><input id="la-nid" class="mono" value="${esc(a.national_id||'')}" placeholder="35202-1234567-1" required></div>
+            </div>
+            <label for="la-purp">Loan purpose</label>
+            <input id="la-purp" placeholder="e.g. Small business inventory, education, home repair" value="Small business expansion" required>
+            <div class="err" id="la-err"></div>
+            <div class="row" style="margin-top:10px">
+              <button type="submit" class="pri" id="la-sub">Submit loan application</button>
+              <button type="button" id="la-cancel">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="wrap"><table>
+        <tr><th>Application</th><th>Amount</th><th>Term</th><th>Risk</th><th>Status</th><th>Decision proof</th></tr>
+        ${loans.map(l=>`<tr>
+          <td class="mono">${esc(l.id)}</td>
+          <td><b>${fmt(l.amount)}</b></td>
+          <td>${l.term_months} months</td>
+          <td><span class="tag ${l.risk==='High'?'b':l.risk==='Medium'?'w':''}">${esc(l.risk)}</span></td>
+          <td><span class="tag ${l.status==='Approved'?'':l.status==='Rejected'?'b':'w'}">${esc(l.status)}</span></td>
+          <td class="mono muted">${l.decision_signature?`sig ${esc(l.decision_signature.slice(0,12))}`:'Pending review'}</td>
+        </tr>`).join('')}
+      </table></div>
       <h3 class="sec">Your details</h3>
       <div class="card"><dl class="detail">
         <dt>National ID</dt><dd class="mono">${esc(a.national_id_masked)}</dd>
         <dt>Monthly income</dt><dd>${fmt(a.monthly_income)}</dd>
         <dt>Repayment history</dt><dd>${esc(a.repayment_history)}</dd>
         <dt>Data protection</dt><dd class="mono">${esc(a.encryption)}</dd>
-      </dl></div>
-      <h3 class="sec">Account protection</h3>
-      <div class="card row sp">${a.mfa_active
-        ?'<div><b>Two-step sign-in is on</b><br><span class="muted">You’ll need a code from your authenticator app each time you sign in.</span></div><span class="tag">Active</span>'
-        :'<div><b>Password + lockout protection</b><br><span class="muted">Protected with salted Argon2id hashing and 3-attempt lockout (TOTP MFA optional for customers; mandatory for staff).</span></div><span class="tag">Standard</span>'}</div>`;
+      </dl></div>`;
+
+    const wrap=$('#apply-wrap');
+    const toggleBtn=$('#toggle-apply');
+    toggleBtn.onclick=()=>{
+      const open=wrap.style.display==='none';
+      wrap.style.display=open?'block':'none';
+      toggleBtn.textContent=open?'Hide application form':'+ Apply for a new loan';
+    };
+    $('#la-cancel').onclick=()=>{
+      wrap.style.display='none';
+      toggleBtn.textContent='+ Apply for a new loan';
+    };
+    $('#loan-form').onsubmit=async e=>{
+      e.preventDefault();
+      $('#la-err').textContent='';
+      $('#la-sub').disabled=true;
+      const r=await api('/api/my-loans/apply',{
+        method:'POST',
+        body:JSON.stringify({
+          amount:Number($('#la-amt').value),
+          term_months:Number($('#la-term').value),
+          monthly_income:Number($('#la-inc').value),
+          national_id:$('#la-nid').value.trim(),
+          purpose:$('#la-purp').value.trim()
+        })
+      });
+      $('#la-sub').disabled=false;
+      if(!r.ok){
+        $('#la-err').textContent=r.data.error||'Could not submit loan application.';
+        return;
+      }
+      toast(`Application ${r.data.id} submitted (${r.data.risk} risk) and encrypted with AES-256-GCM.`);
+      V.mine();
+    };
   },
 
   async sec(){

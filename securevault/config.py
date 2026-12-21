@@ -6,15 +6,21 @@ and network IDS thresholds are centralized here with explicit security
 justifications referencing the CSC232 project constraints.
 """
 
+import os
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Filesystem paths (kept inside the project folder; never in temp/system dirs)
+# On Vercel serverless deployments (/var/task is read-only), runtime writable
+# artifacts (SQLite DB, generated keys/certs) are placed under /tmp.
 # ---------------------------------------------------------------------------
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
-KEYS_DIR = BASE_DIR / "keys"
-CERTS_DIR = BASE_DIR / "certs"
+RUNTIME_DIR = Path("/tmp/securevault_runtime") if IS_VERCEL else BASE_DIR
+DATA_DIR = RUNTIME_DIR / "data"
+KEYS_DIR = RUNTIME_DIR / "keys"
+CERTS_DIR = RUNTIME_DIR / "certs"
 BACKUPS_DIR = DATA_DIR / "backups"
 
 DB_PATH = DATA_DIR / "securevault.db"

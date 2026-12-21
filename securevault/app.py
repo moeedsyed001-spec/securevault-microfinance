@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from flask import Flask, g, jsonify, make_response, request, send_from_directory
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import config
 from db.database import (
@@ -63,7 +64,9 @@ from security.rbac import (
 # ---------------------------------------------------------------------------
 # Bootstrap Application & Security Subsystems
 # ---------------------------------------------------------------------------
-app = Flask(__name__, static_folder="static")
+app = Flask(__name__, static_folder=str(config.BASE_DIR / "static"))
+if config.IS_VERCEL:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 crypto = CryptoManager()
 init_db(crypto)
 ids_monitor = IDSMonitor()
@@ -166,20 +169,27 @@ def _resolve_session(required_stage: str = "full"):
 
     conn = get_db()
     row = conn.execute(
-        "SELECT * FROM sessions WHERE sid = ? AND stage = ? AND revoked = 0",
+        "SELECT * FROM sessions WHERE sid = ? AND stage = ?",
         (payload["sid"], required_stage),
     ).fetchone()
-    if row is None or time.time() > float(row["expires_at"]):
+    if row is not None:
+        if int(row["revoked"]) == 1 or time.time() > float(row["expires_at"]):
+            return "expired", None
+        session_email = row["email"]
+    elif config.IS_VERCEL and payload.get("email"):
+        # Serverless cold-start resilience: HMAC-SHA256 & expiry already verified above
+        session_email = payload["email"]
+    else:
         return "expired", None
 
     user_row = conn.execute(
-        "SELECT email, name, role FROM users WHERE email = ?", (row["email"],)
+        "SELECT email, name, role FROM users WHERE email = ?", (session_email,)
     ).fetchone()
     if user_row is None:
         return "expired", None
 
     return "ok", {
-        "sid": row["sid"],
+        "sid": payload["sid"],
         "email": user_row["email"],
         "name": user_row["name"],
         "role": user_row["role"],

@@ -1,0 +1,11 @@
+.git
+.venv
+securevault/.venv
+securevault/data
+securevault/keys
+securevault/certs
+**/__pycache__
+*.pyc
+Terminal Lab Project.pdf
+SecureVault_Project_Report.docx
+SecureVault_Project_Report.pdf

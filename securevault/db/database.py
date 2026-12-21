@@ -14,7 +14,10 @@ Tables:
 
 from __future__ import annotations
 
+import base64
 import datetime
+import hashlib
+import hmac
 import json
 import sqlite3
 from typing import Any, Dict, List, Optional
@@ -245,7 +248,15 @@ def init_db(crypto: CryptoManager) -> None:
         if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
             for u in SEED_USERS:
                 pw_hash = hash_password(u["password"])
-                totp_secret = generate_totp_secret()
+                if config.IS_VERCEL:
+                    digest = hmac.new(
+                        crypto.session_hmac_key,
+                        f"totp:{u['email']}".encode("utf-8"),
+                        hashlib.sha256,
+                    ).digest()[:20]
+                    totp_secret = base64.b32encode(digest).decode("ascii")
+                else:
+                    totp_secret = generate_totp_secret()
                 totp_enc = crypto.encrypt_field(
                     totp_secret, aad=f"user:{u['email']}:totp_secret", purpose="mfa"
                 )

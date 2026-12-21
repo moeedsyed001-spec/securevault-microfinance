@@ -65,6 +65,20 @@ class CryptoManager:
         except OSError:
             pass
 
+    def _serverless_seed(self, label: bytes) -> bytes:
+        """Derive deterministic 32-byte material across Vercel serverless cold starts."""
+        root = (
+            os.environ.get("SECUREVAULT_SEED_SECRET")
+            or os.environ.get("VERCEL_PROJECT_ID")
+            or "securevault-vercel-serverless-v1"
+        ).encode("utf-8")
+        return HKDF(
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=b"securevault-serverless-hkdf-v1",
+            info=label,
+        ).derive(root)
+
     def _load_or_create_kek(self) -> bytes:
         if config.MASTER_KEY_PATH.exists():
             raw = base64.b64decode(config.MASTER_KEY_PATH.read_text(encoding="utf-8").strip())
@@ -72,7 +86,7 @@ class CryptoManager:
                 raise ValueError("Corrupted master KEK length")
             return raw
 
-        kek = os.urandom(32)
+        kek = self._serverless_seed(b"kek") if config.IS_VERCEL else os.urandom(32)
         config.MASTER_KEY_PATH.write_text(base64.b64encode(kek).decode("ascii"), encoding="utf-8")
         self._restrict_file_permissions(config.MASTER_KEY_PATH)
         return kek
@@ -87,7 +101,7 @@ class CryptoManager:
                 raise ValueError("Corrupted unwrapped DEK length")
             return dek
 
-        dek = os.urandom(32)
+        dek = self._serverless_seed(b"dek") if config.IS_VERCEL else os.urandom(32)
         nonce = os.urandom(12)
         wrapped = nonce + aes_kek.encrypt(nonce, dek, self.DEK_AAD)
         config.WRAPPED_DEK_PATH.write_text(
@@ -119,7 +133,10 @@ class CryptoManager:
                 raise ValueError("Invalid Ed25519 signing key files")
             return priv, pub
 
-        priv = ed25519.Ed25519PrivateKey.generate()
+        if config.IS_VERCEL:
+            priv = ed25519.Ed25519PrivateKey.from_private_bytes(self._serverless_seed(b"ed25519"))
+        else:
+            priv = ed25519.Ed25519PrivateKey.generate()
         pub = priv.public_key()
 
         config.SIGNING_PRIV_PATH.write_bytes(

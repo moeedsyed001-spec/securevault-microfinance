@@ -38,6 +38,9 @@ from security.auth import get_current_totp
 def login_as(client, email: str, password: str = "vault2026") -> None:
     r1 = client.post("/api/auth/login", json={"email": email, "password": password})
     assert r1.status_code == 200, f"Step 1 login failed for {email}: {r1.get_json()}"
+    data = r1.get_json()
+    if data.get("step") == "done":
+        return
 
     conn = get_connection()
     row = conn.execute("SELECT email, totp_secret_enc FROM users WHERE email = ?", (email,)).fetchone()
@@ -138,14 +141,18 @@ def run_all_tests() -> None:
 
     client.post("/api/auth/logout")
 
-    # 8. Customer Ownership & Isolation
-    login_as(client, "ayesha.khan@mail.pk")
+    # 8. Customer Ownership & Isolation (Direct Password-Only Sign-In — No TOTP)
+    r_cust_login = client.post(
+        "/api/auth/login", json={"email": "ayesha.khan@mail.pk", "password": "vault2026"}
+    )
+    assert r_cust_login.status_code == 200 and r_cust_login.get_json().get("step") == "done"
     r_mine = client.get("/api/my-loan")
     assert r_mine.status_code == 200 and r_mine.get_json()["loan"]["id"] == "A-1041"
+    assert r_mine.get_json()["loan"]["mfa_active"] is False
     assert r_mine.get_json()["loan"]["national_id_masked"].startswith("•••••")
     r_idor = client.get("/api/customers/A-1042")
     assert r_idor.status_code == 403
-    print("[PASS] 08. Customer sees only own loan; cross-customer record access blocked (HTTP 403)")
+    print("[PASS] 08. Customer direct password-only login (no TOTP); sees only own loan; cross-customer blocked")
     client.post("/api/auth/logout")
 
     # 9. Adverse Condition B: Auditor Verifies Chain -> Tamper Detected -> Signed Backup Restored

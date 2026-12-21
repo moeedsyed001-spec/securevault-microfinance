@@ -34,24 +34,28 @@ SEED_USERS = [
         "name": "Imran Raza",
         "role": "officer",
         "password": "vault2026",
+        "mfa_enabled": True,
     },
     {
         "email": "sana@securevault.pk",
         "name": "Sana Malik",
         "role": "auditor",
         "password": "vault2026",
+        "mfa_enabled": True,
     },
     {
         "email": "ayesha.khan@mail.pk",
         "name": "Ayesha Khan",
         "role": "customer",
         "password": "vault2026",
+        "mfa_enabled": False,
     },
     {
         "email": "bilal@securevault.pk",
         "name": "Bilal Ahmed",
         "role": "it",
         "password": "vault2026",
+        "mfa_enabled": True,
     },
 ]
 
@@ -176,6 +180,7 @@ def init_db(crypto: CryptoManager) -> None:
                 role TEXT NOT NULL,
                 password_hash TEXT NOT NULL,
                 totp_secret_enc TEXT NOT NULL,
+                mfa_enabled INTEGER NOT NULL DEFAULT 1,
                 failed_attempts INTEGER NOT NULL DEFAULT 0,
                 lock_until REAL NOT NULL DEFAULT 0
             );
@@ -244,6 +249,12 @@ def init_db(crypto: CryptoManager) -> None:
             """
         )
 
+        # Lightweight migration for existing local DBs created before mfa_enabled was added
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "mfa_enabled" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN mfa_enabled INTEGER NOT NULL DEFAULT 1")
+            conn.execute("UPDATE users SET mfa_enabled = 0 WHERE role = 'customer'")
+
         # Seed users if empty
         if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
             for u in SEED_USERS:
@@ -262,10 +273,17 @@ def init_db(crypto: CryptoManager) -> None:
                 )
                 conn.execute(
                     """
-                    INSERT INTO users (email, name, role, password_hash, totp_secret_enc)
-                    VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO users (email, name, role, password_hash, totp_secret_enc, mfa_enabled)
+                    VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    (u["email"], u["name"], u["role"], pw_hash, totp_enc),
+                    (
+                        u["email"],
+                        u["name"],
+                        u["role"],
+                        pw_hash,
+                        totp_enc,
+                        1 if u.get("mfa_enabled", True) else 0,
+                    ),
                 )
 
         # Seed loan applications with AES-256-GCM encrypted PII and Ed25519 signatures for decided rows

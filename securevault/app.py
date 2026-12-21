@@ -313,7 +313,7 @@ def index():
 def demo_roles():
     """Return non-sensitive demo role selector info for the login screen."""
     conn = get_db()
-    rows = conn.execute("SELECT email, name, role FROM users").fetchall()
+    rows = conn.execute("SELECT email, name, role, mfa_enabled FROM users").fetchall()
     roles_out = {}
     for r in rows:
         roles_out[r["role"]] = {
@@ -321,6 +321,7 @@ def demo_roles():
             "name": r["name"],
             "email": r["email"],
             "default_page": DEFAULT_PAGE[r["role"]],
+            "mfa_enabled": bool(r["mfa_enabled"]),
         }
     return jsonify(
         {
@@ -423,8 +424,65 @@ def auth_login_step1():
             401,
         )
 
-    # Password verified via Argon2id -> reset failures and issue single-use pre-MFA token
+    # Password verified via Argon2id -> reset failure counters
     conn.execute("UPDATE users SET failed_attempts = 0, lock_until = 0 WHERE email = ?", (email,))
+
+    # If MFA is disabled for this account (e.g., Customer direct demo sign-in), issue full session now
+    if not int(user_row["mfa_enabled"]):
+        full_sid = new_session_id()
+        ttl = config.SESSION_TTL_BY_ROLE.get(user_row["role"], 900)
+        exp = now + ttl
+        conn.execute(
+            "INSERT INTO sessions (sid, email, role, stage, created_at, expires_at) VALUES (?, ?, ?, 'full', ?, ?)",
+            (full_sid, user_row["email"], user_row["role"], now, exp),
+        )
+        conn.commit()
+        append_audit_log(
+            conn,
+            crypto,
+            actor_name=user_row["name"],
+            actor_email=user_row["email"],
+            actor_role=user_row["role"],
+            action="LOGIN",
+            target="session started (Argon2id password-only; TOTP not required)",
+            result="ok",
+        )
+        full_token = create_signed_token(
+            {
+                "sid": full_sid,
+                "email": user_row["email"],
+                "role": user_row["role"],
+                "stage": "full",
+                "exp": exp,
+            },
+            crypto.session_hmac_key,
+        )
+        resp = make_response(
+            jsonify(
+                {
+                    "step": "done",
+                    "user": {
+                        "email": user_row["email"],
+                        "name": user_row["name"],
+                        "role": user_row["role"],
+                        "label": ROLE_LABELS[user_row["role"]],
+                        "default_page": DEFAULT_PAGE[user_row["role"]],
+                    },
+                }
+            ),
+            200,
+        )
+        resp.set_cookie(
+            config.SESSION_COOKIE_NAME,
+            full_token,
+            httponly=True,
+            secure=_cookie_secure_flag(),
+            samesite="Strict",
+            max_age=ttl,
+        )
+        return resp
+
+    # Staff roles with MFA enabled -> issue single-use pre-MFA token for Step 2 (TOTP)
     pre_sid = new_session_id()
     exp = now + config.PRE_MFA_TTL_SECONDS
     conn.execute(
@@ -933,6 +991,9 @@ def get_my_loan():
     if not is_owner(g.user["email"], row["customer_email"]):
         return jsonify({"error": "Ownership verification failed."}), 403
 
+    user_row = conn.execute(
+        "SELECT mfa_enabled FROM users WHERE email = ?", (g.user["email"],)
+    ).fetchone()
     rec = decrypt_customer_record(row, crypto)
     return jsonify(
         {
@@ -945,7 +1006,7 @@ def get_my_loan():
                 "national_id_masked": rec["national_id_masked"],
                 "monthly_income": rec["monthly_income"],
                 "repayment_history": rec["repayment_history"],
-                "mfa_active": True,
+                "mfa_active": bool(user_row["mfa_enabled"]) if user_row else False,
                 "encryption": "AES-256-GCM at rest · TLS in transit",
             }
         }

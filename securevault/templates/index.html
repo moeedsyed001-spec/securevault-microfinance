@@ -150,8 +150,10 @@ function loginView(step=1,msg=''){
       <label for="em">Email</label><input id="em" type="email" value="${esc(r.email)}">
       <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="vault2026">
       <div class="err" id="err">${esc(msg)}</div>
-      <button type="submit" class="pri" id="go" style="width:100%;margin-top:8px">Continue</button>
-      <p class="muted" style="font-size:13px;margin:14px 0 0">Passwords are stored as salted Argon2id hashes. Three wrong attempts lock the account for 30 seconds.</p>
+      <button type="submit" class="pri" id="go" style="width:100%;margin-top:8px">${r.mfa_enabled===false?'Sign in':'Continue'}</button>
+      <p class="muted" style="font-size:13px;margin:14px 0 0">${r.mfa_enabled===false
+        ?'Customer demo account signs in directly with Argon2id password (no TOTP step). Three wrong attempts lock the account for 30 seconds.'
+        :'Staff accounts use Argon2id password plus a 6-digit TOTP one-time code. Three wrong attempts lock the account for 30 seconds.'}</p>
       </form>`;
     document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{pick=b.dataset.r;loginView(1);});
     $('#lform').onsubmit=e=>{e.preventDefault();submitPassword();};
@@ -213,6 +215,16 @@ async function submitPassword(){
   $('#go').disabled=false;
   if(!res.ok){
     loginView(1,res.data.error||'Sign-in failed.');
+    return;
+  }
+  if(res.data.step==='done' && res.data.user){
+    clearTotpTimer();
+    lastTotpDemo=null;
+    user=res.data.user;
+    role=user.role;
+    $('#login').style.display='none';
+    $('#app').style.display='grid';
+    go(user.default_page);
     return;
   }
   lastTotpDemo=res.data.totp_demo||null;
@@ -410,7 +422,9 @@ const V={
         <dt>Data protection</dt><dd class="mono">${esc(a.encryption)}</dd>
       </dl></div>
       <h3 class="sec">Account protection</h3>
-      <div class="card row sp"><div><b>Two-step sign-in is on</b><br><span class="muted">You’ll need a code from your authenticator app each time you sign in.</span></div><span class="tag">Active</span></div>`;
+      <div class="card row sp">${a.mfa_active
+        ?'<div><b>Two-step sign-in is on</b><br><span class="muted">You’ll need a code from your authenticator app each time you sign in.</span></div><span class="tag">Active</span>'
+        :'<div><b>Password + lockout protection</b><br><span class="muted">Protected with salted Argon2id hashing and 3-attempt lockout (TOTP MFA optional for customers; mandatory for staff).</span></div><span class="tag">Standard</span>'}</div>`;
   },
 
   async sec(){
